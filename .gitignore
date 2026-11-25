@@ -140,3 +140,4 @@ pixi/
 # ==========================================
 .DS_Store
 Thumbs.db
+flask_app/app.db

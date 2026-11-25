@@ -1,9 +1,11 @@
 from flask import Flask, render_template, request, redirect, url_for
+from db import get_db_connection
 import json
 
 app = Flask(__name__)
 
 gears = []
+
 
 @app.route('/')
 def index():
@@ -11,24 +13,75 @@ def index():
     category = request.args.get('category', '')
     brand = request.args.get('brand', '')
     sort_by = request.args.get('sort_by', '')
-    filter_gears = gears
 
-    if search:
-        filter_gears = [g for g in filter_gears if search.lower() in g['title'].lower() or search.lower() in g['description'].lower()]
+    conn = get_db_connection()
 
-    if category:
-        filter_gears = [g for g in filter_gears if g['category'].lower() == category.lower()]
+    try:
+        sql = """
+            SELECT
+                e.id,
+                e.name AS title,
+                c.name AS category,
+                b.name AS brand,
+                e.price,
+                e.description
+            FROM equipment e
+            JOIN categories c ON e.cat_id = c.id
+            JOIN brands b ON e.brand_id = b.id
+        """
 
-    if brand:
-        filter_gears = [g for g in filter_gears if g['brand'].lower() == brand.lower()]
+        conditions = []
+        params = []
 
-    if sort_by == 'price_asc':
-        filter_gears.sort(key=lambda x: x['price'])
+        if search:
+            conditions.append(
+                "(e.name LIKE ? OR e.description LIKE ?)"
+            )
+            params.extend([f"%{search}%", f"%{search}%"])
 
-    elif sort_by == 'price_desc':
-        filter_gears.sort(key=lambda x: x['price'], reverse=True)
+        if category:
+            conditions.append("c.name = ? COLLATE NOCASE")
+            params.append(category)
 
-    return render_template('index.html', gears=filter_gears, search=search, category=category, brand=brand, sort_by=sort_by)
+        if brand:
+            conditions.append("b.name = ? COLLATE NOCASE")
+            params.append(brand)
+
+        if conditions:
+            sql += " WHERE " + " AND ".join(conditions)
+
+        sort_options = {
+            'price_asc': 'e.price ASC',
+            'price_desc': 'e.price DESC'
+        }
+
+        order_by = sort_options.get(sort_by, 'e.price ASC')
+        sql += f" ORDER BY {order_by}"
+
+        gears = conn.execute(sql, params).fetchall()
+
+        categories = conn.execute(
+            "SELECT name FROM categories ORDER BY name"
+        ).fetchall()
+
+        brands = conn.execute(
+            "SELECT name FROM brands ORDER BY name"
+        ).fetchall()
+
+    finally:
+        conn.close()
+
+    return render_template(
+        'index.html',
+        gears=gears,
+        search=search,
+        category=category,
+        brand=brand,
+        sort_by=sort_by,
+        categories=categories,
+        brands=brands
+    )
+
 
 
 @app.route('/gear/<int:gear_id>')

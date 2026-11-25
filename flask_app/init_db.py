@@ -8,7 +8,7 @@ def init_db():
 
     try:
         schema = (BASE_DIR / "schema.sql").read_text(encoding="utf-8")
-        seed = (BASE_DIR / "seed.py").read_text(encoding="utf-8")
+        seed = (BASE_DIR / "seed.sql").read_text(encoding="utf-8")
 
         conn.executescript(schema)
         conn.executescript(seed)
