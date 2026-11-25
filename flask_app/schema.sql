@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS brands (
     name TEXT NOT NULL UNIQUE
 );
 
+CREATE TABLE IF NOT EXISTS mounts (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
 CREATE TABLE IF NOT EXISTS equipment (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -41,11 +46,15 @@ CREATE TABLE IF NOT EXISTS camera_specs (
 
     sensor_type TEXT NOT NULL,
     resolution_mp REAL NOT NULL CHECK (resolution_mp > 0),
-    mount TEXT NOT NULL,
+    mount_id INTEGER NOT NULL,
 
     FOREIGN KEY (equipment_id)
         REFERENCES equipment(id)
-        ON DELETE CASCADE
+        ON DELETE CASCADE,
+    
+    FOREIGN KEY (mount_id)
+        REFERENCES mounts(id)
+        ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS lens_specs (
@@ -53,13 +62,17 @@ CREATE TABLE IF NOT EXISTS lens_specs (
 
     focal_length TEXT NOT NULL,
     max_aperture REAL NOT NULL CHECK (max_aperture > 0),
-    mount TEXT NOT NULL,
+    mount_id INTEGER NOT NULL,
     has_stabilization INTEGER NOT NULL
         CHECK (has_stabilization IN (0, 1)),
 
     FOREIGN KEY (equipment_id)
         REFERENCES equipment(id)
-        ON DELETE CASCADE
+        ON DELETE CASCADE,
+    
+    FOREIGN KEY (mount_id)
+        REFERENCES mounts(id)
+        ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS accessory_specs (
