@@ -20,30 +20,27 @@
 
         <option value="">All categories</option>
 
-        <option value="camera"
-            {% if category == "camera" %}selected{% endif %}>
-            Camera
-        </option>
-
+        {% for c in categories %}
+            <option
+                value="{{ c['name'] }}"
+                {% if category|lower == c['name']|lower %}selected{% endif %}
+            >
+                {{ c['name'] }}
+            </option>
+        {% endfor %}
     </select>
 
     <select name="brand">
         <option value="">All brands</option>
 
-        <option value="Sony"
-            {% if brand == 'Sony' %} selected{% endif %}>
-            Sony
-        </option>
-
-        <option value="Canon"
-            {% if brand == 'Canon' %} selected{% endif %}>
-            Canon
-        </option>
-
-        <option value="Other"
-            {% if brand == 'Other' %} selected{% endif %}>
-            Other
-        </option>
+        {% for b in brands %}
+            <option
+                value="{{ b['name'] }}"
+                {% if brand|lower == b['name']|lower %}selected{% endif %}
+            >
+                {{ b['name'] }}
+            </option>
+        {% endfor %}
 
     </select>
 
@@ -68,10 +65,11 @@
 
     {% for gear in gears %}
         <div>
-            <h3>{{ gear.title }}</h3>
-            <p>{{ gear.category }}</p>
-            <p>{{ gear.brand }}</p>
-            <p>{{ gear.price }}</p>
+            <h3>{{ gear['title'] }}</h3>
+            <p>{{ gear['category'] }}</p>
+            <p>{{ gear['brand'] }}</p>
+            <p>{{ gear['price'] }}</p>
+            
             <a href="{{ url_for('gear_details', gear_id=gear.id) }}">Подробнее</a>
         </div>
         <hr>
