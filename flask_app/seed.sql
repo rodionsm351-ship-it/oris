@@ -1,8 +1,8 @@
 INSERT OR IGNORE INTO categories (name)
 VALUES
-    ('Камеры'),
-    ('Объективы'),
-    ('Аксессуары');
+    ('Camera'),
+    ('Lens'),
+    ('Accessory');
 
 INSERT OR IGNORE INTO brands (name)
 VALUES

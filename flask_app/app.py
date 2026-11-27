@@ -95,10 +95,36 @@ def gear_details(gear_id):
 
 @app.route('/gear/add', methods=['GET', 'POST'])
 def add_gear():
+    category_id = request.args.get('category')
+
+    if request.method == 'GET':
+        conn = get_db_connection()
+        try:
+            categories = conn.execute(
+                "SELECT id, name FROM categories ORDER BY name"
+            ).fetchall()
+
+            category = None
+
+            if category_id:
+                category = conn.execute(
+                    "SELECT id, name FROM categories WHERE id = ?",
+                    (category_id,)
+                ).fetchone()
+
+        finally:
+            conn.close()
+
+        if not category:
+            return render_template('add_gear.html', categories=categories, category_id=category_id)
+
+        return render_template('add_gear.html', categories=categories, category_id=category['id'], category_name=category['name'])
+        
+
     if request.method == 'POST':
         title = request.form.get('title', '')
-        category = request.form.get('category', '')
         brand = request.form.get('brand', '')
+        category = request.form.get('category', '')
         price = request.form.get('price', '')
         description = request.form.get('description', '').strip()
 
@@ -106,9 +132,6 @@ def add_gear():
 
         if not title:
             errors.append("Title is required")
-
-        if not category:
-            errors.append("Category is required")
 
         if not brand:
             errors.append("Brand is required")
@@ -119,20 +142,8 @@ def add_gear():
         if errors:
             return render_template('add_gear.html', errors=errors, title=title, category=category, brand=brand, price=price, description=description)
 
-        new_gear = {
-            'id': len(gears) + 1,
-            'title': title,
-            'category': category,
-            'brand': brand,
-            'price': price,
-            'description': description
-        }
-
-        gears.append(new_gear)
-        save_gears_to_json()
+        
         return redirect(url_for('index'))
-
-    return render_template('add_gear.html')
 
 @app.route('/gear/<int:gear_id>/edit', methods=['GET', 'POST'])
 def edit_gear(gear_id):
@@ -179,20 +190,28 @@ def edit_gear(gear_id):
 
 
 def find_gear(gear_id):
-    return next((g for g in gears if g['id'] == gear_id), None)
+    conn = get_db_connection()
 
-def load_gears_from_json():
     try:
-        with open('data.json', 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return []
+        sql = f"""
+            SELECT
+                e.id,
+                e.name AS title,
+                c.name AS category,
+                b.name AS brand,
+                e.price,
+                e.description
+            FROM equipment e
+            JOIN categories c ON e.cat_id = c.id
+            JOIN brands b ON e.brand_id = b.id
+            WHERE e.id = {gear_id}
+"""
+        gear = conn.execute(sql)
+        return gear
 
-def save_gears_to_json():
-    with open('data.json', 'w', encoding='utf-8') as f:
-        json.dump(gears, f, ensure_ascii=False, indent=4)
+    finally:
+        conn.close()
 
 
 if __name__ == '__main__':
-    gears = load_gears_from_json()
     app.run(debug=True)
