@@ -112,13 +112,21 @@ def add_gear():
                     (category_id,)
                 ).fetchone()
 
+                mounts = conn.execute(
+                    "SELECT id, name FROM mounts ORDER BY name"
+                ).fetchall()
+
+                brands = conn.execute(
+                    "SELECT id, name FROM brands ORDER BY name"
+                ).fetchall()
+            
         finally:
             conn.close()
 
         if not category:
             return render_template('add_gear.html', categories=categories, category_id=category_id)
 
-        return render_template('add_gear.html', categories=categories, category_id=category['id'], category_name=category['name'])
+        return render_template('add_gear.html', categories=categories, category_id=category['id'], category_name=category['name'], mounts=mounts, brands=brands)
         
 
     if request.method == 'POST':
