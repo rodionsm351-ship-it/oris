@@ -63,11 +63,11 @@ def index():
         gears = conn.execute(sql, params).fetchall()
 
         categories = conn.execute(
-            "SELECT name FROM categories"
+            "SELECT name FROM categories ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
         ).fetchall()
 
         brands = conn.execute(
-            "SELECT name FROM brands"
+            "SELECT name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
         ).fetchall()
 
     finally:
@@ -88,7 +88,7 @@ def index():
 
 @app.route('/gear/<int:gear_id>')
 def gear_details(gear_id):
-    gear = find_gear(gear_id)
+    gear = all_gear_details(gear_id)
     if gear:
         return render_template('gear_details.html', gear=gear)
     else:
@@ -103,7 +103,7 @@ def add_gear():
         conn = get_db_connection()
         try:
             categories = conn.execute(
-                "SELECT id, name FROM categories"
+                "SELECT id, name FROM categories ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
             ).fetchall()
 
             category = None
@@ -116,11 +116,11 @@ def add_gear():
 
                 if category:
                     mounts = conn.execute(
-                        "SELECT id, name FROM mounts"
+                        "SELECT id, name FROM mounts ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
                     ).fetchall()
 
                     brands = conn.execute(
-                        "SELECT id, name FROM brands"
+                        "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
                     ).fetchall()
             
         finally:
@@ -154,6 +154,7 @@ def add_gear():
         errors = []
         category_name = None
 
+        #валидация
 
         if not title:
             errors.append("Title is required")
@@ -295,6 +296,7 @@ def add_gear():
             compatibility = compatibility if compatibility else None
             weight_g = weight_g if weight_g else None
 
+        #проверка в бд
 
         conn = get_db_connection()
 
@@ -323,15 +325,15 @@ def add_gear():
 
             if errors:
                 categories = conn.execute(
-                    "SELECT id, name FROM categories"
+                    "SELECT id, name FROM categories ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
                 ).fetchall()
 
                 brands = conn.execute(
-                    "SELECT id, name FROM brands"
+                    "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
                 ).fetchall()
 
                 mounts = conn.execute(
-                    "SELECT id, name FROM mounts"
+                    "SELECT id, name FROM mounts ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
                 ).fetchall()
 
         finally:
@@ -365,6 +367,8 @@ def add_gear():
                 compatibility=compatibility,
                 weight_g=weight_g
             )
+
+        # запись в бд
 
         conn = get_db_connection()
 
@@ -400,15 +404,15 @@ def add_gear():
             errors.append(f"Database error")
 
             categories = conn.execute(
-                "SELECT id, name FROM categories ORDER BY name"
+                "SELECT id, name FROM categories ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
             ).fetchall()
 
             brands = conn.execute(
-                "SELECT id, name FROM brands ORDER BY name"
+                "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
             ).fetchall()
 
             mounts = conn.execute(
-                "SELECT id, name FROM mounts ORDER BY name"
+                "SELECT id, name FROM mounts ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
             ).fetchall()
 
             form_category_id = category_id if category_name else ''
@@ -447,45 +451,374 @@ def add_gear():
 @app.route('/gear/<int:gear_id>/edit', methods=['GET', 'POST'])
 def edit_gear(gear_id):
     gear = find_gear(gear_id)
+
     if not gear:
         return "Gear not found", 404
 
-    if request.method == 'POST':
-        title = request.form.get('title', '').strip()
-        category = request.form.get('category', '').strip()
-        brand = request.form.get('brand', '').strip()
-        price = request.form.get('price', '').strip()
-        description = request.form.get('description', '').strip()
+    equipment_id = gear['id']
+    category_name = gear['category']
 
-        errors = []
+    if request.method == 'GET':
+        conn = get_db_connection()
 
-        if not title:
-            errors.append("Title is required")
+        try:
+            camera, lens, accessory = load_edit_specs(
+                conn, equipment_id, category_name
+            )
 
-        if not category:
-            errors.append("Category is required")
+            brands = conn.execute(
+                "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END,name ASC"
+            ).fetchall()
 
-        if not brand:
-            errors.append("Brand is required")
+            mounts = conn.execute(
+                "SELECT id, name FROM mounts ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
+            ).fetchall()
 
-        if not price:
-            errors.append("Price is required")
+        finally:
+            conn.close()
+
+        return render_template(
+            'edit_gear.html',
+            equipment=gear,
+            category_name=category_name,
+            camera=camera,
+            lens=lens,
+            accessory=accessory,
+            brands=brands,
+            mounts=mounts
+        )
+
+    title = request.form.get('title', '').strip()
+    brand_id = request.form.get('brand_id', '').strip()
+    price = request.form.get('price', '').strip()
+    description = request.form.get('description', '').strip()
+
+    category_id = request.form.get('category_id', '').strip()
+
+    errors = []
+
+    sensor_type = request.form.get('sensor_type', '').strip()
+    resolution_mp = request.form.get('resolution_mp', '').strip()
+
+    focal_length = request.form.get('focal_length', '').strip()
+    max_aperture = request.form.get('max_aperture', '').strip()
+    has_stabilization = request.form.get('has_stabilization', '').strip()
+
+    accessory_type = request.form.get('accessory_type', '').strip()
+    compatibility = request.form.get('compatibility', '').strip()
+    weight_g = request.form.get('weight_g', '').strip()
+
+    mount_id = request.form.get('mount_id', '').strip()
+
+    if not title:
+        errors.append("Title is required")
+    elif len(title) > 100:
+        errors.append("Title must be 100 characters or fewer")
+
+    if not brand_id:
+        errors.append("Brand is required")
+    else:
+        try:
+            brand_id = int(brand_id)
+            if brand_id <= 0:
+                errors.append("Invalid brand selected")
+        except ValueError:
+            errors.append("Invalid brand selected")
+
+    if not price:
+        errors.append("Price is required")
+    else:
+        try:
+            price = int(price)
+        except ValueError:
+            errors.append("Price must be an integer")
+        else:
+            if price < 0:
+                errors.append("Price cannot be negative")
+            if price > 100000000:
+                errors.append("Price cannot exceed 100.000.000")
+
+    if len(description) > 500:
+        errors.append("Description must be 500 characters or fewer")
+
+    # Check cat_id
+
+    if not category_id:
+        errors.append("Category is required")
+    else:
+        try:
+            category_id = int(category_id)
+
+            if category_id <= 0 or category_id != gear['cat_id']:
+                errors.append("Invalid category selected")
+
+        except ValueError:
+            errors.append("Invalid category selected")
+
+    # Validation
+
+    if category_name == 'Camera':
+
+        if not sensor_type:
+            errors.append("Sensor type is required")
+        elif len(sensor_type) > 50:
+            errors.append("Sensor type must be 50 characters or fewer")
+
+        if not resolution_mp:
+            errors.append("Resolution is required")
+        else:
+            try:
+                resolution_mp = float(resolution_mp)
+            except ValueError:
+                errors.append("Resolution must be a number")
+            else:
+                if not math.isfinite(resolution_mp) or resolution_mp <= 0:
+                    errors.append("Resolution must be greater than 0")
+
+        if not mount_id:
+            errors.append("Mount type is required")
+        else:
+            try:
+                mount_id = int(mount_id)
+                if mount_id <= 0:
+                    errors.append("Invalid mount type selected")
+            except ValueError:
+                errors.append("Invalid mount type selected")
+
+    elif category_name == 'Lens':
+
+        if not focal_length:
+            errors.append("Focal length is required")
+        elif len(focal_length) > 20:
+            errors.append("Focal length must be 20 characters or fewer")
+
+        if not max_aperture:
+            errors.append("Max aperture is required")
+        else:
+            try:
+                max_aperture = float(max_aperture)
+            except ValueError:
+                errors.append("Max aperture must be a number")
+            else:
+                if not math.isfinite(max_aperture) or max_aperture <= 0:
+                    errors.append("Max aperture must be greater than 0")
+
+        if not has_stabilization:
+            errors.append("Choose stabilization")
+        elif has_stabilization not in ('yes', 'no'):
+            errors.append("Invalid stabilization option selected")
+
+        if not mount_id:
+            errors.append("Mount type is required")
+        else:
+            try:
+                mount_id = int(mount_id)
+                if mount_id <= 0:
+                    errors.append("Invalid mount type selected")
+            except ValueError:
+                errors.append("Invalid mount type selected")
+
+    elif category_name == 'Accessory':
+
+        if not accessory_type:
+            errors.append("Accessory type is required")
+        elif len(accessory_type) > 50:
+            errors.append("Accessory type must be 50 characters or fewer")
+
+        if len(compatibility) > 100:
+            errors.append("Compatibility must be 100 characters or fewer")
+
+        if weight_g:
+            try:
+                weight_g = int(weight_g)
+            except ValueError:
+                errors.append("Weight must be an integer")
+            else:
+                if weight_g <= 0 or weight_g >= 100000:
+                    errors.append(
+                        "Weight must be greater than 0 and less than 100000"
+                    )
+
+        compatibility = compatibility if compatibility else None
+        weight_g = weight_g if weight_g else None
+
+    # check in db
+
+    brand = None
+    mount = None
+
+    camera = None
+    lens = None
+    accessory = None
+
+    conn = get_db_connection()
+
+    try:
+        if isinstance(brand_id, int) and brand_id > 0:
+            brand = conn.execute(
+                "SELECT id FROM brands WHERE id = ?",
+                (brand_id,)
+            ).fetchone()
+
+            if brand is None:
+                errors.append("Selected brand does not exist")
+
+        if category_name in ('Camera', 'Lens'):
+            if isinstance(mount_id, int) and mount_id > 0:
+                mount = conn.execute(
+                    "SELECT id FROM mounts WHERE id = ?",
+                    (mount_id,)
+                ).fetchone()
+
+                if mount is None:
+                    errors.append("Selected mount does not exist")
 
         if errors:
-            return render_template('edit_gear.html', errors=errors, title=title, category=category, brand=brand, price=price, description=description, gear=gear)
+            brands = conn.execute(
+                "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
+            ).fetchall()
 
-        gear.update({
-            'title': title,
-            'category': category,
-            'brand': brand,
-            'price': price,
-            'description': description
-        })
-        save_gears_to_json()
+            mounts = conn.execute(
+                "SELECT id, name FROM mounts ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
+            ).fetchall()
 
-        return redirect(url_for('gear_details', gear_id=gear['id']))
+            camera, lens, accessory = load_edit_specs(
+                conn, equipment_id, category_name
+            )
 
-    return render_template('edit_gear.html', gear=gear)
+    finally:
+        conn.close()
+
+    existing_mount_id = None
+
+    if camera is not None:
+        existing_mount_id = camera['mount_id']
+    elif lens is not None:
+        existing_mount_id = lens['mount_id']
+
+    if errors:
+        return render_template(
+            'edit_gear.html',
+            errors=errors,
+            equipment=gear,
+            category_id=gear['cat_id'],
+            category_name=category_name,
+            brands=brands,
+            mounts=mounts,
+            camera=camera,
+            lens=lens,
+            accessory=accessory
+        )
+
+    conn = get_db_connection()
+
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE equipment
+            SET name = ?, brand_id = ?, price = ?, description = ?
+            WHERE id = ?
+            """,
+            (title, brand_id, price, description, equipment_id)
+        )
+
+        if cursor.rowcount != 1:
+            raise sqlite3.IntegrityError(
+                "Equipment record was not found during update"
+            )
+
+        if category_name == 'Camera':
+            cursor.execute(
+                """
+                UPDATE camera_specs
+                SET sensor_type = ?, resolution_mp = ?, mount_id = ?
+                WHERE equipment_id = ?
+                """,
+                (sensor_type, resolution_mp, mount_id, equipment_id)
+            )
+
+            if cursor.rowcount != 1:
+                raise sqlite3.IntegrityError(
+                    "Camera specifications were not found"
+                )
+
+        elif category_name == 'Lens':
+            cursor.execute(
+                """
+                UPDATE lens_specs
+                SET focal_length = ?, max_aperture = ?, mount_id = ?,
+                    has_stabilization = ?
+                WHERE equipment_id = ?
+                """,
+                (
+                    focal_length,
+                    max_aperture,
+                    mount_id,
+                    1 if has_stabilization == 'yes' else 0,
+                    equipment_id
+                )
+            )
+
+            if cursor.rowcount != 1:
+                raise sqlite3.IntegrityError(
+                    "Lens specifications were not found"
+                )
+
+        elif category_name == 'Accessory':
+            cursor.execute(
+                """
+                UPDATE accessory_specs
+                SET accessory_type = ?, compatibility = ?, weight_g = ?
+                WHERE equipment_id = ?
+                """,
+                (accessory_type, compatibility, weight_g, equipment_id)
+            )
+
+            if cursor.rowcount != 1:
+                raise sqlite3.IntegrityError(
+                    "Accessory specifications were not found"
+                )
+
+        conn.commit()
+
+    except sqlite3.Error:
+        conn.rollback()
+        app.logger.exception("Failed to update equipment")
+
+        errors = ["Equipment could not be updated. Please try again."]
+
+        brands = conn.execute(
+            "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
+        ).fetchall()
+
+        mounts = conn.execute(
+            "SELECT id, name FROM mounts ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
+        ).fetchall()
+
+        camera, lens, accessory = load_edit_specs(
+            conn, equipment_id, category_name
+        )
+
+        return render_template(
+            'edit_gear.html',
+            errors=errors,
+            equipment=gear,
+            category_id=gear['cat_id'],
+            category_name=category_name,
+            brands=brands,
+            mounts=mounts,
+            camera=camera,
+            lens=lens,
+            accessory=accessory
+        )
+
+    finally:
+        conn.close()
+
+    return redirect(url_for('gear_details', gear_id=equipment_id))
+
+        
 
 
 def find_gear(gear_id):
@@ -496,11 +829,14 @@ def find_gear(gear_id):
             """
             SELECT
                 e.id,
+                e.name,
                 e.name AS title,
-                c.name AS category,
-                b.name AS brand,
+                e.cat_id,
+                e.brand_id,
                 e.price,
-                e.description
+                e.description,
+                c.name AS category,
+                b.name AS brand
             FROM equipment e
             JOIN categories c ON e.cat_id = c.id
             JOIN brands b ON e.brand_id = b.id
@@ -513,6 +849,113 @@ def find_gear(gear_id):
 
     finally:
         conn.close()
+
+def all_gear_details(gear_id):
+    conn = get_db_connection()
+
+    try:
+        gear = conn.execute(
+            """
+            SELECT
+                e.id,
+                e.name AS title,
+                e.cat_id,
+                e.brand_id,
+                e.price,
+                e.description,
+                c.name AS category,
+                b.name AS brand,
+
+                cs.sensor_type,
+                cs.resolution_mp,
+                cs.mount_id AS camera_mount_id,
+                cm.name AS camera_mount,
+
+                ls.focal_length,
+                ls.max_aperture,
+                ls.mount_id AS lens_mount_id,
+                lm.name AS lens_mount,
+                ls.has_stabilization,
+
+                acs.accessory_type,
+                acs.compatibility,
+                acs.weight_g
+
+            FROM equipment e
+
+            JOIN categories c ON e.cat_id = c.id
+            JOIN brands b ON e.brand_id = b.id
+
+            LEFT JOIN camera_specs cs
+                ON e.id = cs.equipment_id
+            LEFT JOIN mounts cm
+                ON cs.mount_id = cm.id
+
+            LEFT JOIN lens_specs ls
+                ON e.id = ls.equipment_id
+            LEFT JOIN mounts lm
+                ON ls.mount_id = lm.id
+
+            LEFT JOIN accessory_specs acs
+                ON e.id = acs.equipment_id
+
+            WHERE e.id = ?
+            """,
+            (gear_id,)
+        ).fetchone()
+
+        if gear is None:
+            return None
+
+        gear = dict(gear)
+
+        if gear['category'] == 'Camera':
+            gear['mount'] = gear['camera_mount']
+        elif gear['category'] == 'Lens':
+            gear['mount'] = gear['lens_mount']
+
+        return gear
+
+    finally:
+        conn.close()
+
+
+def load_edit_specs(conn, equipment_id, category_name):
+    camera = None
+    lens = None
+    accessory = None
+
+    if category_name == 'Camera':
+        camera = conn.execute(
+            """
+            SELECT sensor_type, resolution_mp, mount_id
+            FROM camera_specs
+            WHERE equipment_id = ?
+            """,
+            (equipment_id,)
+        ).fetchone()
+
+    elif category_name == 'Lens':
+        lens = conn.execute(
+            """
+            SELECT focal_length, max_aperture, mount_id, has_stabilization
+            FROM lens_specs
+            WHERE equipment_id = ?
+            """,
+            (equipment_id,)
+        ).fetchone()
+
+    elif category_name == 'Accessory':
+        accessory = conn.execute(
+            """
+            SELECT accessory_type, compatibility, weight_g
+            FROM accessory_specs
+            WHERE equipment_id = ?
+            """,
+            (equipment_id,)
+        ).fetchone()
+
+    return camera, lens, accessory
 
 
 if __name__ == '__main__':
