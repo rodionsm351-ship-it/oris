@@ -1,8 +1,8 @@
 import math
+import sqlite3
 
 from flask import Flask, render_template, request, redirect, url_for
 from db import get_db_connection
-import json
 
 app = Flask(__name__)
 
@@ -63,11 +63,11 @@ def index():
         gears = conn.execute(sql, params).fetchall()
 
         categories = conn.execute(
-            "SELECT name FROM categories ORDER BY name"
+            "SELECT name FROM categories"
         ).fetchall()
 
         brands = conn.execute(
-            "SELECT name FROM brands ORDER BY name"
+            "SELECT name FROM brands"
         ).fetchall()
 
     finally:
@@ -103,7 +103,7 @@ def add_gear():
         conn = get_db_connection()
         try:
             categories = conn.execute(
-                "SELECT id, name FROM categories ORDER BY name"
+                "SELECT id, name FROM categories"
             ).fetchall()
 
             category = None
@@ -114,19 +114,20 @@ def add_gear():
                     (category_id,)
                 ).fetchone()
 
-                mounts = conn.execute(
-                    "SELECT id, name FROM mounts ORDER BY name"
-                ).fetchall()
+                if category:
+                    mounts = conn.execute(
+                        "SELECT id, name FROM mounts"
+                    ).fetchall()
 
-                brands = conn.execute(
-                    "SELECT id, name FROM brands ORDER BY name"
-                ).fetchall()
+                    brands = conn.execute(
+                        "SELECT id, name FROM brands"
+                    ).fetchall()
             
         finally:
             conn.close()
 
         if not category:
-            return render_template('add_gear.html', categories=categories, category_id=category_id)
+            return render_template('add_gear.html', categories=categories, category_id='')
 
         return render_template('add_gear.html', categories=categories, category_id=category['id'], category_name=category['name'], mounts=mounts, brands=brands)
         
@@ -156,6 +157,8 @@ def add_gear():
 
         if not title:
             errors.append("Title is required")
+        if len(title) > 100:
+            errors.append("Title must be 100 characters or fewer")
 
         if not brand_id:
             errors.append("Brand is required")
@@ -286,14 +289,17 @@ def add_gear():
                 except ValueError:
                     errors.append("Weight must be an integer")
                 else:
-                    if weight_g <= 0:
-                        errors.append("Weight must be greater than 0")
+                    if weight_g <= 0 or weight_g >= 100000:
+                        errors.append("Weight must be greater than 0 and less than 100000")
 
             compatibility = compatibility if compatibility else None
             weight_g = weight_g if weight_g else None
 
 
         conn = get_db_connection()
+
+        brand = None
+        mount = None
 
         try:
             if isinstance(brand_id, int) and brand_id > 0:
@@ -305,26 +311,27 @@ def add_gear():
                 if brand is None:
                     errors.append("Selected brand does not exist")
 
-            if isinstance(mount_id, int) and mount_id > 0:
-                mount = conn.execute(
-                    "SELECT id FROM mounts WHERE id = ?",
-                    (mount_id,)
-                ).fetchone()
+            if category_name in ('Camera', 'Lens'):
+                if isinstance(mount_id, int) and mount_id > 0:
+                    mount = conn.execute(
+                        "SELECT id FROM mounts WHERE id = ?",
+                        (mount_id,)
+                    ).fetchone()
 
-                if mount is None:
-                    errors.append("Selected mount does not exist")
+                    if mount is None:
+                        errors.append("Selected mount does not exist")
 
             if errors:
                 categories = conn.execute(
-                    "SELECT id, name FROM categories ORDER BY name"
+                    "SELECT id, name FROM categories"
                 ).fetchall()
 
                 brands = conn.execute(
-                    "SELECT id, name FROM brands ORDER BY name"
+                    "SELECT id, name FROM brands"
                 ).fetchall()
 
                 mounts = conn.execute(
-                    "SELECT id, name FROM mounts ORDER BY name"
+                    "SELECT id, name FROM mounts"
                 ).fetchall()
 
         finally:
@@ -333,6 +340,8 @@ def add_gear():
 
         if errors:
             form_category_id = category_id if category_name else ''
+            form_brand_id = brand_id if brand else ''
+            form_mount_id = mount_id if mount else ''
 
             return render_template(
                 'add_gear.html',
@@ -342,6 +351,78 @@ def add_gear():
                 mounts=mounts,
                 title=title,
                 category_id=form_category_id,
+                category_name=category_name,
+                brand_id=form_brand_id,
+                price=price,
+                description=description,
+                sensor_type=sensor_type,
+                resolution_mp=resolution_mp,
+                mount_id=form_mount_id,
+                focal_length=focal_length,
+                max_aperture=max_aperture,
+                has_stabilization=has_stabilization,
+                accessory_type=accessory_type,
+                compatibility=compatibility,
+                weight_g=weight_g
+            )
+
+        conn = get_db_connection()
+
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT INTO equipment (name, cat_id, brand_id, price, description) VALUES (?, ?, ?, ?, ?)",
+                (title, category_id, brand_id, price, description)
+            )
+            equipment_id = cursor.lastrowid
+
+            if category_name == 'Camera':
+                cursor.execute(
+                    "INSERT INTO camera_specs (equipment_id, sensor_type, resolution_mp, mount_id) VALUES (?, ?, ?, ?)",
+                    (equipment_id, sensor_type, resolution_mp, mount_id)
+                )
+
+            elif category_name == 'Lens':
+                cursor.execute(
+                    "INSERT INTO lens_specs (equipment_id, focal_length, max_aperture, mount_id, has_stabilization) VALUES (?, ?, ?, ?, ?)",
+                    (equipment_id, focal_length, max_aperture, mount_id, 1 if has_stabilization == 'yes' else 0)
+                )
+
+            elif category_name == 'Accessory':
+                cursor.execute(
+                    "INSERT INTO accessory_specs (equipment_id, accessory_type, compatibility, weight_g) VALUES (?, ?, ?, ?)",
+                    (equipment_id, accessory_type, compatibility, weight_g)
+                )
+            conn.commit()
+
+        except sqlite3.Error:
+            conn.rollback()
+            errors.append(f"Database error")
+
+            categories = conn.execute(
+                "SELECT id, name FROM categories ORDER BY name"
+            ).fetchall()
+
+            brands = conn.execute(
+                "SELECT id, name FROM brands ORDER BY name"
+            ).fetchall()
+
+            mounts = conn.execute(
+                "SELECT id, name FROM mounts ORDER BY name"
+            ).fetchall()
+
+            form_category_id = category_id if category_name else ''
+            form_brand_id = brand_id if brand else ''
+            form_mount_id = mount_id if mount else ''
+
+            return render_template(
+                'add_gear.html',
+                errors=errors,
+                categories=categories,
+                brands=brands,
+                mounts=mounts,
+                title=title,
+                category_id=category_id,
                 category_name=category_name,
                 brand_id=brand_id,
                 price=price,
@@ -356,8 +437,12 @@ def add_gear():
                 compatibility=compatibility,
                 weight_g=weight_g
             )
+        finally:
+            conn.close()
 
         return redirect(url_for('index'))
+
+
 
 @app.route('/gear/<int:gear_id>/edit', methods=['GET', 'POST'])
 def edit_gear(gear_id):
@@ -407,7 +492,8 @@ def find_gear(gear_id):
     conn = get_db_connection()
 
     try:
-        sql = f"""
+        gear = conn.execute(
+            """
             SELECT
                 e.id,
                 e.name AS title,
@@ -418,9 +504,11 @@ def find_gear(gear_id):
             FROM equipment e
             JOIN categories c ON e.cat_id = c.id
             JOIN brands b ON e.brand_id = b.id
-            WHERE e.id = {gear_id}
-"""
-        gear = conn.execute(sql)
+            WHERE e.id = ?
+            """,
+            (gear_id,)
+        ).fetchone()
+
         return gear
 
     finally:

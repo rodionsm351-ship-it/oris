@@ -11,7 +11,8 @@ VALUES
     ('Sigma'),
     ('DJI'),
     ('Nikon'),
-    ('Fujifilm');
+    ('Fujifilm'),
+    ('Other');
 
 INSERT OR IGNORE INTO mounts (name)
 VALUES
@@ -20,4 +21,5 @@ VALUES
     ('Canon EF'),
     ('Nikon Z'),
     ('Nikon F'),
-    ('Fujifilm X');
+    ('Fujifilm X'),
+    ('Other');
