@@ -99,6 +99,9 @@ def gear_details(gear_id):
 
 @app.route('/gear/add', methods=['GET', 'POST'])
 def add_gear():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
     category_id = request.args.get('category')
 
     if request.method == 'GET':
@@ -377,8 +380,8 @@ def add_gear():
         try:
             cursor = conn.cursor()
             cursor.execute(
-                "INSERT INTO equipment (name, cat_id, brand_id, price, description) VALUES (?, ?, ?, ?, ?)",
-                (title, category_id, brand_id, price, description)
+                "INSERT INTO equipment (name, cat_id, brand_id, price, description, owned_id) VALUES (?, ?, ?, ?, ?)",
+                (title, category_id, brand_id, price, description, session['user_id'])
             )
             equipment_id = cursor.lastrowid
 
@@ -452,10 +455,16 @@ def add_gear():
 
 @app.route('/gear/<int:gear_id>/edit', methods=['GET', 'POST'])
 def edit_gear(gear_id):
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
     gear = find_gear(gear_id)
 
     if not gear:
         return "Gear not found", 404
+
+    if gear['owner_id'] != session['user_id']:
+        return "Forbidden", 403
 
     equipment_id = gear['id']
     category_name = gear['category']
@@ -947,6 +956,7 @@ def find_gear(gear_id):
                 e.brand_id,
                 e.price,
                 e.description,
+                e.owned_id,
                 c.name AS category,
                 b.name AS brand
             FROM equipment e

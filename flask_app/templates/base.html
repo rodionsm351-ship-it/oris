@@ -10,7 +10,7 @@
     <span>{{ session.get('username') }}</span>
     <a href="{{ url_for('logout') }}">Log Out</a>
 {% else %}
-    <a href="{{ url_for('login') }}">Log In</a>
+    <a href="{{ url_for('login') }}">Log In</a> |
     <a href="{{ url_for('register') }}">Register</a>
 {% endif %}
 
@@ -19,7 +19,7 @@
     <header>
         <h1>GearCatalog</h1>
         <nav>
-            <a href="{{ url_for('index') }}">Main</a>
+            <a href="{{ url_for('index') }}">Main</a> |
             <a href="{{ url_for('add_gear') }}">Add equipment</a>
         </nav>
     </header>
