@@ -1,10 +1,12 @@
 import math
 import sqlite3
 
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, session
+from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db_connection
 
 app = Flask(__name__)
+app.secret_key = 'your-secret-key'
 
 gears = []
 
@@ -495,8 +497,6 @@ def edit_gear(gear_id):
 
     category_id = request.form.get('category_id', '').strip()
 
-    errors = []
-
     sensor_type = request.form.get('sensor_type', '').strip()
     resolution_mp = request.form.get('resolution_mp', '').strip()
 
@@ -509,6 +509,8 @@ def edit_gear(gear_id):
     weight_g = request.form.get('weight_g', '').strip()
 
     mount_id = request.form.get('mount_id', '').strip()
+
+    errors = []
 
     if not title:
         errors.append("Title is required")
@@ -818,7 +820,112 @@ def edit_gear(gear_id):
 
     return redirect(url_for('gear_details', gear_id=equipment_id))
 
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        confirm_password = request.form.get('confirm_password', '')
+
+        errors = []
+
+        if not username:
+            errors.append('Username is required')
+
+        if not password:
+            errors.append('Password is reqired')
+
+        elif len(password) < 8:
+                errors.append('Password should be more 8 symbols')
+
+        elif ' ' in password:
+            errors.append("Password shouldn't include space")
+
+        if not confirm_password:
+            errors.append('Confirm your password')
+
+        elif password != confirm_password:
+            errors.append("Passwords don't match")
+
+        if errors:
+            return render_template('register.html', errors=errors, username=username)
+
+        password_hash = generate_password_hash(password)
+
+        conn = get_db_connection()
+        try:
+            existing_user = conn.execute(
+                'SELECT id FROM users WHERE username = ?',
+                (username,)
+            ).fetchone()
+
+            if existing_user:
+                errors.append('Username is already taken')
+            else:
+                conn.execute(
+                    'INSERT INTO Users (username, password_hash) VALUES (?, ?)',
+                    (username, password_hash)
+                )
+                conn.commit()
+
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            errors.append('Username already taken')
+
+        finally:
+            conn.close()
+
+        if errors:
+            return render_template('register.html', errors=errors, username=username)
+
+        return redirect(url_for('login'))
+
+    return render_template('register.html')
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+
+        errors = []
+
+        if not username:
+            errors.append('Username is required')
+
+        if not password:
+            errors.append('Password is required')
+
+        if errors:
+            return render_template('login.html', errors=errors, username=username)
+
+        conn = get_db_connection()
+
+        try:
+            user = conn.execute(
+                'SELECT id, username, password_hash FROM users WHERE username = ?',
+                (username,)
+            ).fetchone()
+        finally:
+            conn.close()
+
+        if user and check_password_hash(user['password_hash'], password):
+                session.clear()
+                session['user_id'] = user['id']
+                session['username'] = user['username']
+
+                return redirect(url_for('index'))
         
+        errors.append('Invalid username or password')
+
+        return render_template('login.html', errors=errors, username=username)
+
+    return render_template('login.html')
+
+
 
 
 def find_gear(gear_id):

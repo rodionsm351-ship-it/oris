@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}
+Register
+{% endblock %}
+
+{% block content %}
+
+<h2>Sign up</h2>
+
+{% if errors %}
+    {% for error in errors %}
+        <p>{{ error }}</p>
+    {% endfor %}
+{% endif %}
+
+<form method="POST">
+
+    <p>
+        <label for="username">Username</label>
+        <input
+            type="text"
+            id="username"
+            name="username"
+            value="{{ username or '' }}"
+            required
+        >
+    </p>
+    
+    <p>
+        <label for="password">Password</label>
+        <input
+            type="password"
+            id="password"
+            name="password"
+            required
+        >
+    </p>
+
+    <p>
+        <label for="confirm_password">Confirm password</label>
+        <input
+            type="password"
+            id="confirm_password"
+            name="confirm_password"
+            required
+        >
+    </p>
+
+    <button type="submit">Sign up</button>
+
+</form>
+
+{% endblock %}
