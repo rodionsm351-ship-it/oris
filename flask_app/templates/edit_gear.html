@@ -1,47 +1,226 @@
+
 {% extends "base.html" %}
 
 {% block title %}
-Редактировать оборудование
+Edit equipment
 {% endblock %}
 
 {% block content %}
 
-<h2>Редактировать оборудование</h2>
+<h2>Edit equipment</h2>
 
 {% for error in errors|default([]) %}
     <p>{{ error }}</p>
 {% endfor %}
 
 <form method="POST">
-    
+
     <p>
-        <label>Название</label>
-        <input type="text" name="title" value="{{ title|default(gear.title) }}">
+        <label for="title">Name</label>
+        <input
+            type="text"
+            id="title"
+            name="title"
+            value="{{ title|default(equipment['name']) }}"
+            required
+        >
     </p>
 
     <p>
-        <label>Категория</label>
-        <input type="text" name="category" value="{{ category|default(gear.category) }}">
+        <label>Category</label>
+        <input
+            type="text"
+            value="{{ category_name }}"
+            disabled
+        >
+        <input
+            type="hidden"
+            name="category_id"
+            value="{{ category_id|default(equipment['cat_id']) }}"
+        >
     </p>
 
     <p>
-        <label>Бренд</label>
-        <input type="text" name="brand" value="{{ brand|default(gear.brand) }}">
+        <label for="brand_id">Brand</label>
+        <select id="brand_id" name="brand_id" required>
+            {% for brand in brands %}
+                <option
+                    value="{{ brand['id'] }}"
+                    {% if (brand_id|default(equipment['brand_id'])|string) == (brand['id']|string) %}
+                        selected
+                    {% endif %}
+                >
+                    {{ brand['name'] }}
+                </option>
+            {% endfor %}
+        </select>
     </p>
 
     <p>
-        <label>Цена</label>
-        <input type="number" name="price" value="{{ price|default(gear.price) }}" step="0.01">
+        <label for="price">Price</label>
+        <input
+            type="number"
+            id="price"
+            name="price"
+            value="{{ price|default(equipment['price']) }}"
+            min="0"
+            max="100000000"
+            step="1"
+            required
+        >
     </p>
 
     <p>
-        <label>Описание</label>
-        <textarea name="description">{{ description|default(gear.description) }}</textarea>
+        <label for="description">Description</label>
+        <textarea id="description" name="description">{{ description|default(equipment['description'] or '') }}</textarea>
     </p>
+
+    {% if category_name == "Camera" %}
+
+        <p>
+            <label for="sensor_type">Sensor type</label>
+            <input
+                type="text"
+                id="sensor_type"
+                name="sensor_type"
+                value="{{ sensor_type|default(camera['sensor_type']) }}"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="resolution_mp">Resolution (MP)</label>
+            <input
+                type="number"
+                id="resolution_mp"
+                name="resolution_mp"
+                value="{{ resolution_mp|default(camera['resolution_mp']) }}"
+                min="0"
+                step="0.1"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="mount_id">Mount</label>
+            <select id="mount_id" name="mount_id" required>
+                {% for mount in mounts %}
+                    <option
+                        value="{{ mount['id'] }}"
+                        {% if (mount_id|default(camera['mount_id'])|string) == (mount['id']|string) %}
+                            selected
+                        {% endif %}
+                    >
+                        {{ mount['name'] }}
+                    </option>
+                {% endfor %}
+            </select>
+        </p>
+
+
+    {% elif category_name == "Lens" %}
+
+        <p>
+            <label for="focal_length">Focal length</label>
+            <input
+                type="text"
+                id="focal_length"
+                name="focal_length"
+                value="{{ focal_length|default(lens['focal_length']) }}"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="max_aperture">Max aperture</label>
+            <input
+                type="number"
+                id="max_aperture"
+                name="max_aperture"
+                value="{{ max_aperture|default(lens['max_aperture']) }}"
+                min="0"
+                step="0.1"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="mount_id">Mount</label>
+            <select id="mount_id" name="mount_id" required>
+                {% for mount in mounts %}
+                    <option
+                        value="{{ mount['id'] }}"
+                        {% if (mount_id|default(lens['mount_id'])|string) == (mount['id']|string) %}
+                            selected
+                        {% endif %}
+                    >
+                        {{ mount['name'] }}
+                    </option>
+                {% endfor %}
+            </select>
+        </p>
+
+        <p>
+            <label>Stabilization</label>
+            <select name="has_stabilization">
+                <option value="yes"
+                    {% if has_stabilization|default('yes' if lens['has_stabilization'] else 'no') == 'yes' %}
+                        selected
+                    {% endif %}
+                >
+                    Yes
+                </option>
+                <option value="no"
+                    {% if has_stabilization|default('yes' if lens['has_stabilization'] else 'no') == 'no' %}
+                        selected
+                    {% endif %}
+                >
+                    No
+                </option>
+            </select>
+        </p>
+
+    {% elif category_name == "Accessory" %}
+
+        <p>
+            <label for="accessory_type">Accessory type</label>
+            <input
+                type="text"
+                id="accessory_type"
+                name="accessory_type"
+                value="{{ accessory_type|default(accessory['accessory_type']) }}"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="compatibility">Compatibility</label>
+            <input
+                type="text"
+                id="compatibility"
+                name="compatibility"
+                value="{{ compatibility|default(accessory['compatibility'] or '') }}"
+            >
+        </p>
+
+        <p>
+            <label for="weight_g">Weight (g)</label>
+            <input
+                type="number"
+                id="weight_g"
+                name="weight_g"
+                value="{{ weight_g|default(accessory['weight_g'] if accessory['weight_g'] is not none else '') }}"
+                min="1"
+                max="99999"
+            >
+        </p>
+
+    {% endif %}
 
     <button type="submit">Сохранить</button>
+
 </form>
 
-<a href="{{ url_for('gear_details', gear_id=gear.id) }}">Назад</a>
+<a href="{{ url_for('gear_details', gear_id=equipment['id']) }}">Назад</a>
 
 {% endblock %}

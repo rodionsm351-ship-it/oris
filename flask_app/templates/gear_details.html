@@ -1,3 +1,5 @@
+
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -8,12 +10,40 @@
 
 <h2>{{ gear.title }}</h2>
 
-<p>{{ gear.category }}</p>
-<p>{{ gear.brand }}</p>
-<p>{{ gear.price }}</p>
-<p>{{ gear.description }}</p>
+<p>Category: {{ gear.category }}</p> 
+<p>Brand: {{ gear.brand }}</p> 
+<p>Price: {{ gear.price }}</p> 
+<p>Description: {{ gear.description or 'Empty' }}</p>
 
-<a href="{{ url_for('index') }}">Назад</a>
-<a href="{{ url_for('edit_gear', gear_id=gear.id) }}">Редактировать</a>
+
+{% if gear.category == 'Camera' %}
+
+<p>Sensor type: {{ gear.sensor_type }}</p>
+<p>Resolution (MP): {{ gear.resolution_mp }} </p>
+<p>Mount: {{ gear.mount }}</p>
+
+{% elif gear.category == 'Lens' %}
+
+<p>Focal_length: {{ gear.focal_length }}</p>
+<p>Max aperture: {{ gear.max_aperture }}</p>
+<p>Mount: {{ gear.mount }}</p>
+<p>Stabilization:
+    {{ 'Yes' if gear.has_stabilization else 'No' }}
+</p>
+
+{% elif gear.category == 'Accessory' %}
+
+<p>Type: {{ gear.accessory_type }}</p>
+<p>Compability: {{ gear.compatibility or "Don't mentioned" }}</p>
+<p>Weight (g): {{ gear.weight_g or "Don't mentioned" }}</p>
+
+{% endif %}
+
+<a href="{{ url_for('index') }}">Back</a>
+{% if session.get('user_id') == gear.owner_id %}
+    | <a href="{{ url_for('edit_gear', gear_id=gear.id) }}">
+        Edit
+    </a>
+{% endif %}
 
 {% endblock %}

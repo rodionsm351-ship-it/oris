@@ -12,35 +12,188 @@
     <p>{{ error }}</p>
 {% endfor %}
 
-<form method="POST">
+<!-- Нам нужно спросить у пользователя, какую категорию техники он будет добавлять и после дать нужную форму, т.к у разных категорий разные поля -->
+{% if not category_id %}
+    <form method="GET" action="{{ url_for('add_gear') }}">
+        <p>
+            <label>Category</label>
+            <select name="category" id="category" required>
+                <option value="" disabled selected>Select category</option>
+
+                {% for c in categories %}
+                    <option
+                        value="{{ c['id'] }}"
+                        {% if category_id|string == c['id']|string %}selected{% endif %}
+                    >
+                        {{ c['name'] }}
+                    </option>
+                {% endfor %}
+            </select>
+        </p>
+
+        <button type="submit">Continue</button>
+    </form>
+{% endif %}
+
+
+{% if category_id and category_name %}
+
+<form method="POST" action="{{ url_for('add_gear') }}">
+
+    <input type="hidden" name="category_id" value="{{ category_id }}">
 
     <p>
-        <label>Название</label>
-        <input type="text" name="title" value="{{ title|default('') }}">
+        <label>Name</label>
+        <input
+            type="text"
+            id="title"
+            name="title"
+            value="{{ title|default('') }}"
+            required
+        >
     </p>
 
     <p>
-        <label>Категория</label>
-        <input type="text" name="category" value="{{ category|default('') }}">
+        <label>Category</label>
+        <input type="text" value="{{ category_name }}" disabled>
     </p>
 
     <p>
-        <label>Бренд</label>
-        <input type="text" name="brand" value="{{ brand|default('') }}">
+        <label>Brand</label>
+        <select name="brand_id" id="brand" required>
+            <option value="" disabled selected>Select brand</option>
+            {% for b in brands %}
+                <option
+                    value="{{ b['id'] }}"
+                    {% if brand_id|string == b['id']|string %}selected{% endif %}
+                >
+                    {{ b['name'] }}
+                </option>
+            {% endfor %}
+        </select>
     </p>
 
     <p>
-        <label>Цена</label>
-        <input type="number" name="price" value="{{ price|default('') }}" step="0.01">
+        <label>Price</label>
+        <input type="number" id="price" name="price" value="{{ price|default('') }}" step="1" min="0" required>
     </p>
 
     <p>
-        <label>Описание</label>
-        <textarea name="description">{{ description|default('') }}</textarea>
+        <label>Description</label>
+        <textarea name="description" id="description">{{ description|default('') }}</textarea>
     </p>
+
+    {% if category_name == "Camera" %}
+
+        <p>
+            <label>Sensor type</label>
+            <input type="text" name="sensor_type" id="sensor_type" value="{{ sensor_type|default('') }}" required>
+        </p>
+
+        <p>
+            <label>Resolution, MP</label>
+            <input type="number" id="resolurion_mp" name="resolution_mp" value="{{ resolution_mp|default('') }}" min="0.1" step="0.1" required>
+        </p>
+
+        <p>
+            <label>Mount</label>
+            <select name="mount_id" id="mount_id" required>
+                <option value="" disabled selected>Select mount</option>
+                {% for m in mounts %}
+                    <option
+                        value="{{ m['id'] }}"
+                        {% if mount_id|string == m['id']|string %}selected{% endif %}
+                    >
+                        {{ m['name'] }}
+                    </option>
+                {% endfor %}
+            </select>
+        </p>
+        
+    {% elif category_name == 'Lens' %}
+        <p>
+            <label>Focus, mm</label>
+            <input
+                type="text"
+                id="focal_length"
+                name="focal_length"
+                value="{{ focal_length|default('') }}"
+                required
+            >
+        </p>
+
+        <p>
+            <label>Mount</label>
+            <select name="mount_id" id="mount_id" required>
+                <option value="" disabled selected>Select mount</option>
+                {% for m in mounts %}
+                    <option
+                        value="{{ m['id'] }}"
+                        {% if mount_id|string == m['id']|string %}selected{% endif %}
+                    >
+                        {{ m['name'] }}
+                    </option>
+                {% endfor %}
+            </select>
+        </p>
+
+        <p>
+            <label>Stabilization</label>
+            <select name="has_stabilization" id="has_stabilization" required>
+                <option value="" disabled selected>Select stab</option>
+                <option value="1"
+                    {% if has_stabilization == '1' %}selected{% endif %}>
+                    Yes
+                </option>
+                <option value="0"
+                    {% if has_stabilization == '0' %}selected{% endif %}>
+                    No
+                </option>
+            </select>
+        </p>
+        
+    {% elif category_name == 'Accessory' %}
+        <p>
+            <label>Accessory</label>
+            <input
+                type="text"
+                id="accessory_type"
+                name="accessory_type"
+                value="{{ accessory_type|default('') }}"
+                required
+            >
+        </p>
+
+        <p>
+            <label>Combine with</label>
+            <input
+                type="text"
+                id="compatibility"
+                name="compatibility"
+                value="{{ compatibility|default('') }}"
+            >
+        </p>
+
+        <p>
+            <label>Weight (g)</label>
+            <input
+                type="number"
+                id="weight_g"
+                name="weight_g"
+                value="{{ weight_g|default('') }}"
+                min="1"
+                step="1"
+            >
+        </p>
+
+    {% endif %}
+
 
     <button type="submit">Сохранить</button>
 
 </form>
+
+{% endif %}
+
 
 {% endblock %}
