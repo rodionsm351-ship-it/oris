@@ -4,13 +4,23 @@
     <meta charset="UTF-8">
     <title>{% block title %}GearCatalog{% endblock %}</title>
 </head>
+
+
+{% if session.get('user_id') %}
+    <span>{{ session.get('username') }}</span>
+    <a href="{{ url_for('logout') }}">Log Out</a>
+{% else %}
+    <a href="{{ url_for('login') }}">Log In</a>
+    <a href="{{ url_for('register') }}">Register</a>
+{% endif %}
+
 <body>
 
     <header>
         <h1>GearCatalog</h1>
         <nav>
-            <a href="{{ url_for('index') }}">Главная</a>
-            <a href="{{ url_for('add_gear') }}">Добавить оборудование</a>
+            <a href="{{ url_for('index') }}">Main</a>
+            <a href="{{ url_for('add_gear') }}">Add equipment</a>
         </nav>
     </header>
 
