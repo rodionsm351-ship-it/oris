@@ -1,9 +1,11 @@
+from curses import wrapper
 import math
 import sqlite3
 
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db_connection
+from functools import wraps
 
 app = Flask(__name__)
 app.secret_key = 'your-secret-key'
@@ -380,7 +382,7 @@ def add_gear():
         try:
             cursor = conn.cursor()
             cursor.execute(
-                "INSERT INTO equipment (name, cat_id, brand_id, price, description, owner_id) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO equipment (name, cat_id, brand_id, price, description, owner_id) VALUES (?, ?, ?, ?, ?, ?)",
                 (title, category_id, brand_id, price, description, session['user_id'])
             )
             equipment_id = cursor.lastrowid
@@ -832,6 +834,45 @@ def edit_gear(gear_id):
         return redirect(url_for('gear_details', gear_id=equipment_id, owner_id=gear['owner_id']))
 
 
+@app.route('/gear/<int:gear_id>/delete', methods=['POST'])
+def delete_gear(gear_id):
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    gear = all_gear_details(gear_id)
+
+    if not gear:
+        return "Gear not found", 404
+
+    if gear['owner_id'] != session['user_id']:
+        return "Forbidden", 403
+
+    conn = get_db_connection()
+
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "DELETE FROM equipment WHERE id = ? AND owner_id = ?",
+            (gear_id, session['user_id'])
+        )
+
+        if cursor.rowcount != 1:
+            conn.rollback()
+            return "Gear not found or access denied", 404
+
+        conn.commit()
+
+    except sqlite3.Error:
+        conn.rollback()
+        app.logger.exception("Failed to delete equipment")
+        return "An error occurred while deleting the equipment. Please try again.", 500
+
+    finally:
+        conn.close()
+
+    return redirect(url_for('index'))
+
+
 @app.route('/register', methods=['GET', 'POST'])
 def register():
 
@@ -936,12 +977,19 @@ def login():
 
     return render_template('login.html')
 
+def login_required(view):
+    @wraps(view)
+    def wrapped_view(**kwargs):
+        if 'user_id' not in session:
+            return redirect(url_for('login'))
+        return view(**kwargs)
+
+    return wrapper
+
 @app.route('/logout')
 def logout():
     session.clear()
     return redirect(url_for('index'))
-
-
 
 
 def find_gear(gear_id):
