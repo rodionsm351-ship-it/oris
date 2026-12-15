@@ -1,14 +1,15 @@
-from curses import wrapper
 import math
 import sqlite3
+import logging
 
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db_connection
 from functools import wraps
+from pathlib import Path
 
 app = Flask(__name__)
-app.secret_key = 'your-secret-key'
+app.config['SECRET_KEY'] = 'your-secret-key'
 
 gears = []
 
@@ -408,6 +409,7 @@ def add_gear():
 
         except sqlite3.Error:
             conn.rollback()
+            app.logger.exception("Failed to add new equipment")
             errors.append(f"Database error")
 
             categories = conn.execute(
@@ -984,7 +986,7 @@ def login_required(view):
             return redirect(url_for('login'))
         return view(**kwargs)
 
-    return wrapper
+    return wrapped_view
 
 @app.route('/logout')
 def logout():
@@ -1131,5 +1133,30 @@ def load_edit_specs(conn, equipment_id, category_name):
     return camera, lens, accessory
 
 
+def configure_logging(app, log_file=None):
+    if log_file is None:
+        log_file = Path(app.root_path) / 'logs' / 'app.log'
+    else:
+        log_file = Path(log_file)
+
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+
+    file_handler = logging.FileHandler(
+        log_file,
+        encoding='utf-8'
+    )
+
+    formatter = logging.Formatter(
+        '%(asctime)s [%(levelname)s] %(message)s'
+    )
+
+    file_handler.setFormatter(formatter)
+    file_handler.setLevel(logging.INFO)
+
+    app.logger.addHandler(file_handler)
+    app.logger.setLevel(logging.INFO)
+
+
 if __name__ == '__main__':
+    configure_logging(app)
     app.run(debug=True)
