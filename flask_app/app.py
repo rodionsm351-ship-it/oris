@@ -107,6 +107,8 @@ def add_gear():
 
     category_id = request.args.get('category')
 
+    errors = []
+
     if request.method == 'GET':
         conn = get_db_connection()
         try:
@@ -130,14 +132,16 @@ def add_gear():
                     brands = conn.execute(
                         "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
                     ).fetchall()
+                else:
+                    errors = ["Selected category does not exist"]
             
         finally:
             conn.close()
 
         if not category:
-            return render_template('add_gear.html', categories=categories, category_id='')
+            return render_template('add_gear.html', errors=errors, categories=categories, category_id='')
 
-        return render_template('add_gear.html', categories=categories, category_id=category['id'], category_name=category['name'], mounts=mounts, brands=brands)
+        return render_template('add_gear.html', errors=errors, categories=categories, category_id=category['id'], category_name=category['name'], mounts=mounts, brands=brands)
         
 
     if request.method == 'POST':
