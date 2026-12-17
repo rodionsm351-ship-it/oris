@@ -1,14 +1,16 @@
-from curses import wrapper
 import math
 import sqlite3
+import logging
 
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db_connection
 from functools import wraps
+from pathlib import Path
+from validation import validate_username, validate_password, validate_password_confirmation
 
 app = Flask(__name__)
-app.secret_key = 'your-secret-key'
+app.config['SECRET_KEY'] = 'your-secret-key'
 
 gears = []
 
@@ -106,6 +108,8 @@ def add_gear():
 
     category_id = request.args.get('category')
 
+    errors = []
+
     if request.method == 'GET':
         conn = get_db_connection()
         try:
@@ -129,14 +133,16 @@ def add_gear():
                     brands = conn.execute(
                         "SELECT id, name FROM brands ORDER BY CASE WHEN name = 'Other' THEN 1 ELSE 0 END, name ASC"
                     ).fetchall()
+                else:
+                    errors = ["Selected category does not exist"]
             
         finally:
             conn.close()
 
         if not category:
-            return render_template('add_gear.html', categories=categories, category_id='')
+            return render_template('add_gear.html', errors=errors, categories=categories, category_id='')
 
-        return render_template('add_gear.html', categories=categories, category_id=category['id'], category_name=category['name'], mounts=mounts, brands=brands)
+        return render_template('add_gear.html', errors=errors, categories=categories, category_id=category['id'], category_name=category['name'], mounts=mounts, brands=brands)
         
 
     if request.method == 'POST':
@@ -408,6 +414,7 @@ def add_gear():
 
         except sqlite3.Error:
             conn.rollback()
+            app.logger.exception("Failed to add new equipment")
             errors.append(f"Database error")
 
             categories = conn.execute(
@@ -704,12 +711,6 @@ def edit_gear(gear_id):
         finally:
             conn.close()
 
-        existing_mount_id = None
-
-        if camera is not None:
-            existing_mount_id = camera['mount_id']
-        elif lens is not None:
-            existing_mount_id = lens['mount_id']
 
         if errors:
             return render_template(
@@ -877,29 +878,26 @@ def delete_gear(gear_id):
 def register():
 
     if request.method == 'POST':
-        username = request.form.get('username', '').strip()
+        username = request.form.get('username', '')
         password = request.form.get('password', '')
         confirm_password = request.form.get('confirm_password', '')
 
         errors = []
 
-        if not username:
-            errors.append('Username is required')
+        username_error = validate_username(username)
 
-        if not password:
-            errors.append('Password is reqired')
+        if username_error:
+            errors.append(username_error)
 
-        elif len(password) < 8:
-                errors.append('Password should be more 8 symbols')
+        password_error = validate_password(password)
 
-        elif ' ' in password:
-            errors.append("Password shouldn't include space")
+        if password_error:
+            errors.append(password_error)
 
-        if not confirm_password:
-            errors.append('Confirm your password')
+        confirm_error = validate_password_confirmation(password, confirm_password)
 
-        elif password != confirm_password:
-            errors.append("Passwords don't match")
+        if confirm_error:
+            errors.append(confirm_error)
 
         if errors:
             return render_template('register.html', errors=errors, username=username)
@@ -940,13 +938,13 @@ def register():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form.get('username', '').strip()
+        username = request.form.get('username', '')
         password = request.form.get('password', '')
 
         errors = []
 
         if not username:
-            errors.append('Username is required')
+            errors.append("Username is required")
 
         if not password:
             errors.append('Password is required')
@@ -984,7 +982,7 @@ def login_required(view):
             return redirect(url_for('login'))
         return view(**kwargs)
 
-    return wrapper
+    return wrapped_view
 
 @app.route('/logout')
 def logout():
@@ -1131,5 +1129,30 @@ def load_edit_specs(conn, equipment_id, category_name):
     return camera, lens, accessory
 
 
+def configure_logging(app, log_file=None):
+    if log_file is None:
+        log_file = Path(app.root_path) / 'logs' / 'app.log'
+    else:
+        log_file = Path(log_file)
+
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+
+    file_handler = logging.FileHandler(
+        log_file,
+        encoding='utf-8'
+    )
+
+    formatter = logging.Formatter(
+        '%(asctime)s [%(levelname)s] %(message)s'
+    )
+
+    file_handler.setFormatter(formatter)
+    file_handler.setLevel(logging.INFO)
+
+    app.logger.addHandler(file_handler)
+    app.logger.setLevel(logging.INFO)
+
+
 if __name__ == '__main__':
+    configure_logging(app)
     app.run(debug=True)
