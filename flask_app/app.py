@@ -7,6 +7,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db_connection
 from functools import wraps
 from pathlib import Path
+from validation import validate_username, validate_password, validate_password_confirmation
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key'
@@ -877,29 +878,26 @@ def delete_gear(gear_id):
 def register():
 
     if request.method == 'POST':
-        username = request.form.get('username', '').strip()
+        username = request.form.get('username', '')
         password = request.form.get('password', '')
         confirm_password = request.form.get('confirm_password', '')
 
         errors = []
 
-        if not username:
-            errors.append('Username is required')
+        username_error = validate_username(username)
 
-        if not password:
-            errors.append('Password is reqired')
+        if username_error:
+            errors.append(username_error)
 
-        elif len(password) < 8:
-                errors.append('Password should be more 8 symbols')
+        password_error = validate_password(password)
 
-        elif ' ' in password:
-            errors.append("Password shouldn't include space")
+        if password_error:
+            errors.append(password_error)
 
-        if not confirm_password:
-            errors.append('Confirm your password')
+        confirm_error = validate_password_confirmation(password, confirm_password)
 
-        elif password != confirm_password:
-            errors.append("Passwords don't match")
+        if confirm_error:
+            errors.append(confirm_error)
 
         if errors:
             return render_template('register.html', errors=errors, username=username)
@@ -940,13 +938,13 @@ def register():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form.get('username', '').strip()
+        username = request.form.get('username', '')
         password = request.form.get('password', '')
 
         errors = []
 
         if not username:
-            errors.append('Username is required')
+            errors.append("Username is required")
 
         if not password:
             errors.append('Password is required')

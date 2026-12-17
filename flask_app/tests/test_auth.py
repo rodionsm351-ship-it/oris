@@ -1,4 +1,5 @@
 from werkzeug.security import check_password_hash
+import pytest
 
 def test_register_success(client, db_connection):
     response = client.post(
@@ -102,19 +103,26 @@ def test_login_nonexistent_user(client):
     with client.session_transaction() as session:
         assert 'user_id' not in session
 
-
-def test_login_empty_fields(client):
+@pytest.mark.parametrize(
+        "username, password, expected_errors",
+        [
+            ("" , "", [b"Username is required", b"Password is required"]),
+            ("", "TestPassword123", [b"Username is required"]),
+            ("alice", "", [b"Password is required"])
+        ]
+)
+def test_login_empty_fields(client, username, password, expected_errors):
     response = client.post(
         "/login",
         data={
-            "username": "",
-            "password": ""
+            "username": username,
+            "password": password
         }
     )
-
     assert response.status_code == 200
-    assert b"Username is required" in response.data
-    assert b"Password is required" in response.data
+
+    for error in expected_errors:
+        assert error in response.data
 
     with client.session_transaction() as session:
         assert 'user_id' not in session
