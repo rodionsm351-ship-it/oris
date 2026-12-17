@@ -96,3 +96,49 @@ def authenticated_client(client):
     assert response.status_code == 302
 
     return client
+
+@pytest.fixture
+def sample_gear(db_connection):
+    cursor = db_connection.execute(
+        """
+        INSERT INTO equipment (name, cat_id, brand_id, price, description, owner_id)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        ("Canon EOS R6", 1, 1, 3899, "Camera desc", 1)
+    )
+    gear_id = cursor.lastrowid
+    cursor = db_connection.execute(
+        """
+        INSERT INTO camera_specs (equipment_id, sensor_type, resolution_mp, mount_id)
+        VALUES (?, ?, ?, ?)
+        """,
+        (f"{gear_id}", "Full Frame", 30, 1)
+    )
+    db_connection.commit()
+
+    return cursor.lastrowid
+
+
+@pytest.fixture
+def other_authenticated_client(client, db_connection):
+    password_hash = generate_password_hash("OtherPassword123")
+
+    db_connection.execute(
+        """
+        INSERT INTO users (username, password_hash)
+        VALUES (?, ?)
+        """,
+        ("bob", password_hash)
+    )
+    db_connection.commit()
+
+    response = client.post(
+        "/login",
+        data={
+            "username": "bob",
+            "password": "OtherPassword123"
+        }
+    )
+
+    assert response.status_code == 302
+    return client

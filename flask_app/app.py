@@ -710,12 +710,6 @@ def edit_gear(gear_id):
         finally:
             conn.close()
 
-        existing_mount_id = None
-
-        if camera is not None:
-            existing_mount_id = camera['mount_id']
-        elif lens is not None:
-            existing_mount_id = lens['mount_id']
 
         if errors:
             return render_template(
