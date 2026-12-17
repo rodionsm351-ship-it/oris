@@ -222,7 +222,7 @@ def test_get_gear_success(authenticated_client, sample_gear):
 
 def test_edit_gear_success(authenticated_client, db_connection, sample_gear):
     response = authenticated_client.post(
-        f"gear/{sample_gear}/edit",
+        f"/gear/{sample_gear}/edit",
         data={
             "title": "Canon",
             "price": 3899,
@@ -262,7 +262,7 @@ def test_edit_gear_success(authenticated_client, db_connection, sample_gear):
 
 def test_edit_gear_blank(authenticated_client, sample_gear):
     response = authenticated_client.post(
-        f"gear/{sample_gear}/edit",
+        f"/gear/{sample_gear}/edit",
         data={
             "title": "",
             "price": "",
@@ -288,7 +288,7 @@ def test_edit_gear_blank(authenticated_client, sample_gear):
 
 def test_edit_gear_wrong_category(authenticated_client, sample_gear):
     response = authenticated_client.post(
-            f"gear/{sample_gear}/edit",
+            f"/gear/{sample_gear}/edit",
             data={
                 "title": "Canon",
                 "price": 3899,
@@ -309,7 +309,7 @@ def test_edit_gear_wrong_category(authenticated_client, sample_gear):
 
 def test_edit_gear_negative_category(authenticated_client, sample_gear):
     response = authenticated_client.post(
-            f"gear/{sample_gear}/edit",
+            f"/gear/{sample_gear}/edit",
             data={
                 "title": "Canon",
                 "price": 3899,
@@ -331,7 +331,7 @@ def test_edit_gear_negative_category(authenticated_client, sample_gear):
 
 def test_edit_gear_other_client(other_authenticated_client, sample_gear):
     response = other_authenticated_client.post(
-        f"gear/{sample_gear}/edit",
+        f"/gear/{sample_gear}/edit",
         data={
             "title": "Canon",
             "price": 3899,
@@ -348,21 +348,21 @@ def test_edit_gear_other_client(other_authenticated_client, sample_gear):
 
 def test_delete_gear_success(authenticated_client, sample_gear):
     response = authenticated_client.post(
-        f"gear/{sample_gear}/delete"
+        f"/gear/{sample_gear}/delete"
     )
 
     assert response.status_code == 302
 
 def test_delete_gear_unauthenticated(client, sample_gear):
     response = client.post(
-        f"gear/{sample_gear}/delete"
+        f"/gear/{sample_gear}/delete"
     )
 
     assert response.status_code == 302
 
 def test_delete_gear_unown(other_authenticated_client, sample_gear, db_connection):
     response = other_authenticated_client.post(
-        f"gear/{sample_gear}/delete"
+        f"/gear/{sample_gear}/delete"
     )
 
     assert response.status_code == 403
